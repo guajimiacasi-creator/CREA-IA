@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101019"><link rel="manifest" href="/manifest.webmanifest"><title>CREA AI</title>
+<style>
+:root{color-scheme:dark;--bg:#101019;--panel:#1b1a29;--line:#383548;--muted:#aaa7bb;--violet:#8057f5}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:white;font:15px system-ui}header{position:sticky;top:0;z-index:2;background:#101019ed;backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding:16px;display:flex;justify-content:space-between;align-items:center}.logo{font-weight:900;font-size:21px;letter-spacing:1px}.logo span{color:#aa91ff}.credit{background:#30264a;color:#e3d8ff;border:1px solid #624c9b;border-radius:30px;padding:8px 12px;font-size:12px}main{max-width:700px;margin:auto;padding:22px 16px 100px}.eyebrow{color:#b9a5ff;font-weight:700;font-size:11px;letter-spacing:1.5px}h1{font-size:30px;line-height:1.12;margin:9px 0}.muted{color:var(--muted);line-height:1.5}.modes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0}.mode,.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px}.mode{color:white;text-align:left;padding:15px;cursor:pointer}.mode.active{border:2px solid #a38aff;background:#29213e}.mode b{display:block;margin-top:7px}.mode small{color:var(--muted)}.panel{padding:16px;margin:13px 0}.label{display:block;font-weight:700;margin:0 0 9px}textarea,select{width:100%;background:#11111b;border:1px solid #49465b;color:white;border-radius:12px;padding:13px;font:inherit}textarea{min-height:125px;resize:vertical}.chips{display:flex;gap:8px;flex-wrap:wrap}.chip{border:1px solid #49465b;background:#11111b;color:#ddd;border-radius:10px;padding:9px 12px}.chip.active{border-color:#a58aff;background:#34284f;color:white}.primary{width:100%;padding:15px;border:0;border-radius:13px;background:linear-gradient(100deg,#7954ed,#a35cf6);color:white;font-size:16px;font-weight:800;margin-top:6px}.primary:disabled{opacity:.5}.upload{display:block;border:1px dashed #77708f;border-radius:12px;padding:16px;text-align:center;margin-top:12px}.upload input{max-width:100%}.notice,.result{background:#29233a;border:1px solid #51436f;border-radius:12px;padding:12px;margin-top:13px;font-size:13px;line-height:1.5}.result{display:none}.result a{color:#c6b4ff;overflow-wrap:anywhere}nav{position:fixed;bottom:0;left:0;right:0;background:#171622f5;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:12px 4px calc(12px + env(safe-area-inset-bottom))}nav a{color:#c7c1d6;text-decoration:none;font-size:12px;text-align:center}footer{text-align:center;color:#777487;font-size:11px;padding:20px}
+</style></head><body>
+<header><div class="logo">✦ CREA <span>AI</span></div><div class="credit">Créditos: <b id="credits">…</b></div></header>
+<main><div class="eyebrow">TU ESTUDIO CREATIVO CON IA</div><h1>Convierte tus ideas<br>en videos.</h1><p class="muted">Crea escenas cinematográficas, historias y clips verticales desde tu teléfono.</p>
+<div class="modes"><button class="mode active" id="textMode" onclick="setMode('text')">✍️<b>Texto a video</b><small>Describe una escena</small></button><button class="mode" id="imageMode" onclick="setMode('image')">🖼️<b>Imagen a video</b><small>Anima una fotografía</small></button></div>
+<section class="panel"><label class="label" for="prompt">Describe tu video</label><textarea id="prompt" maxlength="2000" placeholder="Una mujer entra a una mansión y descubre un secreto..."></textarea><div id="upload" style="display:none"><label class="upload">Fotografía de referencia<br><input type="file" id="photo" accept="image/png,image/jpeg,image/webp"></label><p class="muted" style="font-size:12px">La subida segura de imágenes se habilitará al configurar el almacenamiento.</p></div></section>
+<section class="panel"><label class="label">Duración</label><div class="chips" id="durations"><button class="chip" data-v="5">5 s</button><button class="chip" data-v="10">10 s</button><button class="chip active" data-v="15">15 s</button><button class="chip" data-v="25">25 s</button></div><label class="label" style="margin-top:17px">Formato</label><div class="chips" id="ratios"><button class="chip active" data-v="9:16">9:16 vertical</button><button class="chip" data-v="16:9">16:9</button><button class="chip" data-v="1:1">1:1</button></div><label class="label" style="margin-top:17px" for="style">Estilo</label><select id="style"><option>Cinematográfico realista</option><option>Hiperrealista</option><option>Telenovela mexicana</option><option>Animación 3D</option></select></section>
+<button class="primary" id="generate">✦ Generar video</button><div class="result" id="result"></div>
+<div class="notice"><b>Nota:</b> Para generar videos reales, el propietario debe configurar una clave API y un modelo compatible en el servidor. Los créditos demo no representan saldo monetario ni una cuota financiada.</div>
+<section class="panel" style="margin-top:20px"><b>Mis creaciones</b><p class="muted">Tus videos generados aparecerán aquí cuando se conecte el almacenamiento permanente.</p></section><footer>CREA AI · Proyecto independiente</footer></main>
+<nav><a href="/">⌂<br>Inicio</a><a href="#prompt">✦<br>Crear</a><a href="#result">▣<br>Galería</a><a href="#credits">◉<br>Cuenta</a></nav>
+<script>
+const user='crea-demo-'+(localStorage.getItem('creaDemoId')||(()=>{let x=crypto.randomUUID();localStorage.setItem('creaDemoId',x);return x})());
+let mode='text',duration=15,ratio='9:16';
+async function api(path,opts={}){let r=await fetch(path,{...opts,headers:{'Content-Type':'application/json','X-Demo-User':user,...opts.headers}});let d=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(d.error||'Error'),{data:d,status:r.status});return d}
+function setMode(m){mode=m;document.getElementById('textMode').classList.toggle('active',m==='text');document.getElementById('imageMode').classList.toggle('active',m==='image');document.getElementById('upload').style.display=m==='image'?'block':'none'}
+function chips(id,fn){document.querySelectorAll('#'+id+' .chip').forEach(b=>b.onclick=()=>{document.querySelectorAll('#'+id+' .chip').forEach(x=>x.classList.remove('active'));b.classList.add('active');fn(b.dataset.v)})}
+chips('durations',v=>duration=Number(v));chips('ratios',v=>ratio=v);
+async function refresh(){try{let d=await api('/api/credits');document.getElementById('credits').textContent=d.credits}catch{document.getElementById('credits').textContent='—'}}
+document.getElementById('generate').onclick=async()=>{
+ let p=document.getElementById('prompt').value.trim(),box=document.getElementById('result'),btn=document.getElementById('generate');
+ if(p.length<5){alert('Escribe una descripción más completa.');return}
+ let imageDataUrl=null;
+ if(mode==='image'){
+   const f=document.getElementById('photo').files[0];
+   if(!f){alert('Selecciona una fotografía.');return}
+   if(f.size>7*1024*1024){alert('La fotografía debe pesar menos de 7 MB.');return}
+   imageDataUrl=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f)});
+ }
+ btn.disabled=true;btn.textContent='Enviando…';box.style.display='block';box.textContent='Enviando solicitud al motor de video…';
+ try{
+   let d=await api('/api/generations',{method:'POST',body:JSON.stringify({prompt:p,mode,duration,aspectRatio:ratio,style:document.getElementById('style').value,imageDataUrl})});
+   box.textContent='Solicitud aceptada. Preparando video…';await refresh();
+   for(let i=0;i<90;i++){
+     await new Promise(r=>setTimeout(r,5000));
+     let st=await api('/api/generations/'+encodeURIComponent(d.id));
+     if(st.status==='completed'&&st.videoUrl){box.innerHTML='<b>¡Tu video está listo!</b><br><video controls playsinline style="width:100%;margin-top:10px;border-radius:12px" src="'+st.videoUrl+'"></video><p><a href="'+st.videoUrl+'" target="_blank" rel="noopener">Abrir o descargar video</a></p>';break}
+     if(st.status==='failed'){box.textContent=st.error||'La generación falló.';break}
+     box.textContent='Generando video… Estado: '+st.status+'. Puedes esperar aquí mientras termina.';
+     if(i===89)box.textContent='La generación sigue en proceso. Vuelve a consultar tu trabajo más tarde.';
+   }
+ }catch(e){box.textContent=e.message+(e.data?.code==='PROVIDER_NOT_CONFIGURED'?' Falta configurar la clave API privada del servidor.':'')}
+ finally{btn.disabled=false;btn.textContent='✦ Generar video'}
+};
+refresh();if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+</script></body></html>
