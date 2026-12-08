@@ -77,14 +77,18 @@ app.post('/api/generations', async (req,res) => {
     const upstream = await fetch(endpoint, {
       method:'POST',
       headers:{'Authorization':`Key ${FAL_KEY}`,'Content-Type':'application/json'},
-      body:JSON.stringify(payload)
+      body:JSON.stringify(payload),
+      signal:AbortSignal.timeout(30_000)
     });
     const data = await upstream.json().catch(()=>({}));
     if (!upstream.ok) return res.status(502).json({error:'El proveedor rechazó la solicitud. Revisa el modelo y los parámetros en la documentación de tu proveedor.', providerStatus:upstream.status});
+    const isFalUrl = value => { try { const url = new URL(value); return url.protocol === 'https:' && (url.hostname === 'fal.run' || url.hostname.endsWith('.fal.run')); } catch { return false; } };
+    if (typeof data.request_id !== 'string' || !data.request_id || !isFalUrl(data.status_url) || !isFalUrl(data.response_url))
+      return res.status(502).json({error:'El proveedor respondió sin los datos válidos para seguir la generación. No se descontaron créditos.'});
     const current = users.get(u.id);
     current.credits -= CREDIT_COST;
     saveUser(u.id,current);
-    const id = data.request_id || crypto.randomUUID();
+    const id = data.request_id;
     jobs.set(id,{userId:u.id, provider:data, model, createdAt:Date.now(), status:'queued', refunded:false, result:null});
     res.status(202).json({id,status:'queued',message:'Solicitud enviada al proveedor.'});
   } catch (e) {
@@ -103,14 +107,17 @@ app.get('/api/generations/:id', async (req,res) => {
   const isFalUrl = value => { try { const url = new URL(value); return url.protocol === 'https:' && (url.hostname === 'fal.run' || url.hostname.endsWith('.fal.run')); } catch { return false; } };
   if (!isFalUrl(statusUrl) || !isFalUrl(responseUrl)) return res.status(502).json({error:'El proveedor devolvió enlaces de seguimiento no válidos.'});
   try {
-    const r = await fetch(statusUrl,{headers:{'Authorization':`Key ${FAL_KEY}`}});
+    const r = await fetch(statusUrl,{headers:{'Authorization':`Key ${FAL_KEY}`},signal:AbortSignal.timeout(20_000)});
     const data = await r.json().catch(()=>({}));
     if (!r.ok) return res.status(502).json({error:'No se pudo consultar el estado del proveedor.'});
     const state = String(data.status || 'IN_QUEUE').toUpperCase();
     if (state === 'COMPLETED') {
-      const rr = await fetch(responseUrl,{headers:{'Authorization':`Key ${FAL_KEY}`}});
+      const rr = await fetch(responseUrl,{headers:{'Authorization':`Key ${FAL_KEY}`},signal:AbortSignal.timeout(20_000)});
       const result = await rr.json().catch(()=>({}));
       if (!rr.ok) return res.status(502).json({error:'No se pudo recuperar el video terminado.'});
+      const videoUrl = result?.video?.url;
+      try { const mediaUrl = new URL(videoUrl); if (mediaUrl.protocol !== 'https:') throw new Error('invalid'); }
+      catch { job.status = 'failed'; return res.status(502).json({error:'El proveedor devolvió un enlace de video no válido.'}); }
       job.status = 'completed';
       job.result = result;
       return res.json({status:'completed',videoUrl:result.video?.url || null,result});
