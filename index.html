@@ -28,7 +28,8 @@ document.getElementById('generate').onclick=async()=>{
  if(mode==='image'){
    const f=document.getElementById('photo').files[0];
    if(!f){alert('Selecciona una fotografía.');return}
-   if(f.size>7*1024*1024){alert('La fotografía debe pesar menos de 7 MB.');return}\n   if(!['image/png','image/jpeg','image/webp'].includes(f.type)){alert('Usa una imagen PNG, JPG o WebP.');return}
+   if(f.size>7*1024*1024){alert('La fotografía debe pesar menos de 7 MB.');return}
+   if(!['image/png','image/jpeg','image/webp'].includes(f.type)){alert('Usa una imagen PNG, JPG o WebP.');return}
    imageDataUrl=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f)});
  }
  btn.disabled=true;btn.textContent='Enviando…';box.style.display='block';box.textContent='Enviando solicitud al motor de video…';
@@ -38,7 +39,7 @@ document.getElementById('generate').onclick=async()=>{
    for(let i=0;i<90;i++){
      await new Promise(r=>setTimeout(r,5000));
      let st=await api('/api/generations/'+encodeURIComponent(d.id));
-     if(st.status==='completed'&&st.videoUrl){box.innerHTML='<b>¡Tu video está listo!</b><br><video controls playsinline style="width:100%;margin-top:10px;border-radius:12px" src="'+st.videoUrl+'"></video><p><a href="'+st.videoUrl+'" target="_blank" rel="noopener">Abrir o descargar video</a></p>';break}
+     if(st.status==='completed'&&st.videoUrl){let title=document.createElement('b');title.textContent='¡Tu video está listo!';let video=document.createElement('video');video.controls=true;video.playsInline=true;video.style.cssText='width:100%;margin-top:10px;border-radius:12px';video.src=st.videoUrl;let p=document.createElement('p');let a=document.createElement('a');a.href=st.videoUrl;a.target='_blank';a.rel='noopener';a.textContent='Abrir o descargar video';p.append(a);box.replaceChildren(title,video,p);break}
      if(st.status==='failed'){box.textContent=st.error||'La generación falló.';break}
      box.textContent='Generando video… Estado: '+st.status+'. Puedes esperar aquí mientras termina.';
      if(i===89)box.textContent='La generación sigue en proceso. Vuelve a consultar tu trabajo más tarde.';
