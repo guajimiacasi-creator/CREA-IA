@@ -48,8 +48,8 @@ document.getElementById('generate').onclick=async()=>{
    for(let i=0;i<90;i++){
      await new Promise(r=>setTimeout(r,5000));
      let st=await api('/api/generations/'+encodeURIComponent(d.id));
-     if(st.status==='completed'&&st.videoUrl){let title=document.createElement('b');title.textContent='¡Tu video está listo!';let video=document.createElement('video');video.controls=true;video.playsInline=true;video.style.cssText='width:100%;margin-top:10px;border-radius:12px';video.src=st.videoUrl;let p=document.createElement('p');let a=document.createElement('a');a.href=st.videoUrl;a.target='_blank';a.rel='noopener';a.textContent='Abrir o descargar video';p.append(a);box.replaceChildren(title,video,p);break}
-     if(st.status==='failed'){box.textContent=st.error||'La generación falló.';break}
+     if(st.status==='completed'&&st.videoUrl){let title=document.createElement('b');title.textContent='¡Tu video está listo!';let video=document.createElement('video');video.controls=true;video.playsInline=true;video.style.cssText='width:100%;margin-top:10px;border-radius:12px';video.src=st.videoUrl;let p=document.createElement('p');let a=document.createElement('a');a.href=st.videoUrl;a.target='_blank';a.rel='noopener';a.textContent='Abrir o descargar video';p.append(a);box.replaceChildren(title,video,p);await refresh();break}
+     if(st.status==='failed'){box.textContent=st.error||'La generación falló.';await refresh();break}
      box.textContent='Generando video… Estado: '+st.status+'. Puedes esperar aquí mientras termina.';
      if(i===89)box.textContent='La generación sigue en proceso. Vuelve a consultar tu trabajo más tarde.';
    }
