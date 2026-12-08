@@ -7,10 +7,10 @@
 <header><div class="logo">✦ CREA <span>AI</span></div><div class="credit">Créditos: <b id="credits">…</b></div></header>
 <main><div class="eyebrow">TU ESTUDIO CREATIVO CON IA</div><h1>Convierte tus ideas<br>en videos.</h1><p class="muted">Crea escenas cinematográficas, historias y clips verticales desde tu teléfono.</p>
 <div class="modes"><button class="mode active" id="textMode" onclick="setMode('text')">✍️<b>Texto a video</b><small>Describe una escena</small></button><button class="mode" id="imageMode" onclick="setMode('image')">🖼️<b>Imagen a video</b><small>Anima una fotografía</small></button></div>
-<section class="panel"><label class="label" for="prompt">Describe tu video</label><textarea id="prompt" maxlength="2000" placeholder="Una mujer entra a una mansión y descubre un secreto..."></textarea><div id="upload" style="display:none"><label class="upload">Fotografía de referencia<br><input type="file" id="photo" accept="image/png,image/jpeg,image/webp"></label><p class="muted" style="font-size:12px">La subida segura de imágenes se habilitará al configurar el almacenamiento.</p></div></section>
+<section class="panel"><label class="label" for="prompt">Describe tu video</label><textarea id="prompt" maxlength="2000" placeholder="Una mujer entra a una mansión y descubre un secreto..."></textarea><div id="upload" style="display:none"><label class="upload">Fotografía de referencia<br><input type="file" id="photo" accept="image/png,image/jpeg,image/webp"></label><p class="muted" style="font-size:12px">La imagen se enviará al motor de video para animarla. Usa una imagen nítida de al menos 300 × 300 píxeles.</p></div></section>
 <section class="panel"><label class="label">Duración</label><div class="chips" id="durations"><button class="chip" data-v="5">5 s</button><button class="chip" data-v="10">10 s</button><button class="chip active" data-v="15">15 s</button><button class="chip" data-v="25">25 s</button></div><label class="label" style="margin-top:17px">Formato</label><div class="chips" id="ratios"><button class="chip active" data-v="9:16">9:16 vertical</button><button class="chip" data-v="16:9">16:9</button><button class="chip" data-v="1:1">1:1</button></div><label class="label" style="margin-top:17px" for="style">Estilo</label><select id="style"><option>Cinematográfico realista</option><option>Hiperrealista</option><option>Telenovela mexicana</option><option>Animación 3D</option></select></section>
 <button class="primary" id="generate">✦ Generar video</button><div class="result" id="result"></div>
-<div class="notice"><b>Nota:</b> Para generar videos reales, el propietario debe configurar una clave API y un modelo compatible en el servidor. Los créditos demo no representan saldo monetario ni una cuota financiada.</div>
+<div class="notice"><b>Importante:</b> La generación real requiere que el administrador conecte el motor de video. Los créditos de prueba no son dinero ni garantizan generaciones gratuitas.</div>
 <section class="panel" style="margin-top:20px"><b>Mis creaciones</b><p class="muted">Tus videos generados aparecerán aquí cuando se conecte el almacenamiento permanente.</p></section><footer>CREA AI · Proyecto independiente</footer></main>
 <nav><a href="/">⌂<br>Inicio</a><a href="#prompt">✦<br>Crear</a><a href="#result">▣<br>Galería</a><a href="#credits">◉<br>Cuenta</a></nav>
 <script>
@@ -28,7 +28,7 @@ document.getElementById('generate').onclick=async()=>{
  if(mode==='image'){
    const f=document.getElementById('photo').files[0];
    if(!f){alert('Selecciona una fotografía.');return}
-   if(f.size>7*1024*1024){alert('La fotografía debe pesar menos de 7 MB.');return}
+   if(f.size>7*1024*1024){alert('La fotografía debe pesar menos de 7 MB.');return}\n   if(!['image/png','image/jpeg','image/webp'].includes(f.type)){alert('Usa una imagen PNG, JPG o WebP.');return}
    imageDataUrl=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f)});
  }
  btn.disabled=true;btn.textContent='Enviando…';box.style.display='block';box.textContent='Enviando solicitud al motor de video…';
