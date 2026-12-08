@@ -56,19 +56,24 @@ app.post('/api/generations', async (req,res) => {
   if (!['text','image'].includes(mode)) return res.status(400).json({error:'Modo no válido.'});
   if (![5,10,15,25].includes(Number(duration))) return res.status(400).json({error:'Duración no válida.'});
   if (!['9:16','16:9','1:1'].includes(aspectRatio)) return res.status(400).json({error:'Formato no válido.'});
-  if (mode === 'image') return res.status(501).json({error:'La animación de imágenes todavía no está habilitada; falta configurar una subida segura de imágenes.'});
+  if (mode === 'image' && (typeof imageDataUrl !== 'string' || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(imageDataUrl) || imageDataUrl.length > 10 * 1024 * 1024))
+    return res.status(400).json({error:'Selecciona una imagen PNG, JPG o WebP válida de hasta 7 MB.'});
   if (!FAL_KEY) return res.status(503).json({
     error:'El motor de video todavía no está conectado. Configura FAL_KEY en el servidor para habilitar generaciones reales.',
     code:'PROVIDER_NOT_CONFIGURED'
   });
   if (u.credits < CREDIT_COST) return res.status(402).json({error:'No tienes créditos disponibles hoy.'});
 
-  const model = process.env.FAL_TEXT_TO_VIDEO_MODEL || '';
-  if (!model) return res.status(503).json({error:'Falta configurar el endpoint del modelo en el servidor.'});
+  const model = mode === 'image'
+    ? (process.env.FAL_IMAGE_TO_VIDEO_MODEL || 'kling/v4/image-to-video')
+    : (process.env.FAL_TEXT_TO_VIDEO_MODEL || 'kling/v4/text-to-video');
 
   try {
     const endpoint = `https://queue.fal.run/${model}`;
-    const payload = { prompt: `${prompt.trim()}\nVisual style: ${style}.`, duration: Number(duration), aspect_ratio: aspectRatio };
+    const styledPrompt = `${prompt.trim()}\nVisual style: ${style}.`;
+    const payload = mode === 'image'
+      ? { prompt: styledPrompt, start_image_url: imageDataUrl, duration: Number(duration) }
+      : { prompt: styledPrompt, duration: Number(duration), aspect_ratio: aspectRatio };
     const upstream = await fetch(endpoint, {
       method:'POST',
       headers:{'Authorization':`Key ${FAL_KEY}`,'Content-Type':'application/json'},
