@@ -117,7 +117,15 @@ app.get('/api/generations/:id', async (req,res) => {
       if (!rr.ok) return res.status(502).json({error:'No se pudo recuperar el video terminado.'});
       const videoUrl = result?.video?.url;
       try { const mediaUrl = new URL(videoUrl); if (mediaUrl.protocol !== 'https:') throw new Error('invalid'); }
-      catch { job.status = 'failed'; return res.status(502).json({error:'El proveedor devolvió un enlace de video no válido.'}); }
+      catch {
+        job.status = 'failed';
+        if (!job.refunded) {
+          const account = users.get(job.userId);
+          if (account && account.day === todayUTC()) account.credits = Math.min(DAILY_FREE_CREDITS, account.credits + CREDIT_COST);
+          job.refunded = true;
+        }
+        return res.status(502).json({error:'El proveedor devolvió un enlace de video no válido. El crédito fue devuelto.'});
+      }
       job.status = 'completed';
       job.result = result;
       return res.json({status:'completed',videoUrl:result.video?.url || null,result});
