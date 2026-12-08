@@ -85,7 +85,7 @@ app.post('/api/generations', async (req,res) => {
     current.credits -= CREDIT_COST;
     saveUser(u.id,current);
     const id = data.request_id || crypto.randomUUID();
-    jobs.set(id,{userId:u.id, provider:data, model, createdAt:Date.now()});
+    jobs.set(id,{userId:u.id, provider:data, model, createdAt:Date.now(), status:'queued', refunded:false, result:null});
     res.status(202).json({id,status:'queued',message:'Solicitud enviada al proveedor.'});
   } catch (e) {
     res.status(502).json({error:'No se pudo contactar al proveedor de video.'});
@@ -96,9 +96,12 @@ app.get('/api/generations/:id', async (req,res) => {
   const u = getUser(req);
   const job = jobs.get(req.params.id);
   if (!job || job.userId !== u.id) return res.status(404).json({error:'Generación no encontrada.'});
+  if (job.status === 'completed') return res.json({status:'completed',videoUrl:job.result?.video?.url || null,result:job.result});
+  if (job.status === 'failed') return res.json({status:'failed',error:'El proveedor no pudo completar el video.'});
   const statusUrl = job.provider.status_url;
   const responseUrl = job.provider.response_url;
-  if (!statusUrl || !responseUrl) return res.json({status:'queued',message:'El proveedor no devolvió URLs de seguimiento.'});
+  const isFalUrl = value => { try { const url = new URL(value); return url.protocol === 'https:' && (url.hostname === 'fal.run' || url.hostname.endsWith('.fal.run')); } catch { return false; } };
+  if (!isFalUrl(statusUrl) || !isFalUrl(responseUrl)) return res.status(502).json({error:'El proveedor devolvió enlaces de seguimiento no válidos.'});
   try {
     const r = await fetch(statusUrl,{headers:{'Authorization':`Key ${FAL_KEY}`}});
     const data = await r.json().catch(()=>({}));
@@ -108,9 +111,19 @@ app.get('/api/generations/:id', async (req,res) => {
       const rr = await fetch(responseUrl,{headers:{'Authorization':`Key ${FAL_KEY}`}});
       const result = await rr.json().catch(()=>({}));
       if (!rr.ok) return res.status(502).json({error:'No se pudo recuperar el video terminado.'});
+      job.status = 'completed';
+      job.result = result;
       return res.json({status:'completed',videoUrl:result.video?.url || null,result});
     }
-    if (state === 'FAILED') return res.json({status:'failed',error:'El proveedor no pudo completar el video.'});
+    if (state === 'FAILED') {
+      job.status = 'failed';
+      if (!job.refunded) {
+        const account = users.get(job.userId);
+        if (account && account.day === todayUTC()) account.credits = Math.min(DAILY_FREE_CREDITS, account.credits + CREDIT_COST);
+        job.refunded = true;
+      }
+      return res.json({status:'failed',error:'El proveedor no pudo completar el video. El crédito fue devuelto.'});
+    }
     res.json({status:state === 'IN_PROGRESS' ? 'processing' : 'queued'});
   } catch { res.status(502).json({error:'Error consultando la generación.'}); }
 });
