@@ -84,7 +84,7 @@ app.post('/api/generations', async (req,res) => {
   if (typeof prompt !== 'string' || prompt.trim().length < 5 || prompt.length > 2000)
     return res.status(400).json({ error:'Escribe una descripción de entre 5 y 2000 caracteres.' });
   if (!['text','image'].includes(mode)) return res.status(400).json({error:'Modo no válido.'});
-  if (![5,10,15,25].includes(Number(duration))) return res.status(400).json({error:'Duración no válida.'});
+  if (!Number.isInteger(Number(duration)) || Number(duration) < 3 || Number(duration) > 30) return res.status(400).json({error:'La duración debe estar entre 3 y 30 segundos.'});
   if (!['9:16','16:9','1:1'].includes(aspectRatio)) return res.status(400).json({error:'Formato no válido.'});
   if (mode === 'image' && (typeof imageDataUrl !== 'string' || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(imageDataUrl) || imageDataUrl.length > 10 * 1024 * 1024))
     return res.status(400).json({error:'Selecciona una imagen PNG, JPG o WebP válida de hasta 7 MB.'});
