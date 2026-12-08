@@ -146,7 +146,7 @@ app.get('/api/generations/:id', async (req,res) => {
       const result = await rr.json().catch(()=>({}));
       if (!rr.ok) return res.status(502).json({error:'No se pudo recuperar el video terminado.'});
       const videoUrl = result?.video?.url;
-      try { const mediaUrl = new URL(videoUrl); if (mediaUrl.protocol !== 'https:') throw new Error('invalid'); }
+      try { const mediaUrl = new URL(videoUrl); if (mediaUrl.protocol !== 'https:' || !(mediaUrl.hostname === 'fal.media' || mediaUrl.hostname.endsWith('.fal.media'))) throw new Error('invalid'); }
       catch {
         job.status = 'failed';
         if (!job.refunded) {
