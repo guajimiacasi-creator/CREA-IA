@@ -10,7 +10,7 @@
 <section class="panel"><label class="label" for="prompt">Describe tu video</label><textarea id="prompt" maxlength="2000" placeholder="Una mujer entra a una mansión y descubre un secreto..."></textarea><div id="upload" style="display:none"><label class="upload">Fotografía de referencia<br><input type="file" id="photo" accept="image/png,image/jpeg,image/webp"></label><p class="muted" style="font-size:12px">La imagen se enviará al motor de video para animarla. Usa una imagen nítida de al menos 300 × 300 píxeles.</p><div id="photoPreviewWrap" style="display:none;margin-top:12px"><img id="photoPreview" alt="Vista previa de la fotografía" style="display:block;width:100%;max-height:300px;object-fit:contain;border-radius:12px;background:#11111b"><p id="photoName" class="muted" style="font-size:12px;margin-bottom:0"></p></div></div></section>
 <section class="panel" id="videoSettings"><label class="label">Duración</label><div class="chips" id="durations"><button class="chip" data-v="5">5 s</button><button class="chip" data-v="10">10 s</button><button class="chip active" data-v="15">15 s</button><button class="chip" data-v="25">25 s</button></div><label class="label" style="margin-top:17px">Formato</label><div class="chips" id="ratios"><button class="chip active" data-v="9:16">9:16 vertical</button><button class="chip" data-v="16:9">16:9</button><button class="chip" data-v="1:1">1:1</button></div><p id="ratioHelp" class="muted" style="display:none;font-size:12px">En imagen a video, el formato se adapta a la fotografía de referencia.</p><label class="label" style="margin-top:17px" for="style">Estilo</label><select id="style"><option>Cinematográfico realista</option><option>Hiperrealista</option><option>Telenovela mexicana</option><option>Animación 3D</option></select></section>
 <button class="primary" id="generate">✦ Generar video</button><div class="result" id="result"></div>
-<div class="notice"><b>Importante:</b> La generación real requiere que el administrador conecte el motor de video. Los créditos de prueba no son dinero ni garantizan generaciones gratuitas.</div>
+<div class="notice" id="providerNotice"><b>Comprobando conexión con la IA…</b></div>
 <section class="panel" style="margin-top:20px"><b>Mis creaciones</b><p class="muted">Tus videos generados aparecerán aquí cuando se conecte el almacenamiento permanente.</p></section><footer>CREA AI · Proyecto independiente</footer></main>
 <nav><a href="/">⌂<br>Inicio</a><a href="#prompt">✦<br>Crear</a><a href="#result">▣<br>Galería</a><a href="#credits">◉<br>Cuenta</a></nav>
 <script>
@@ -22,6 +22,7 @@ function chips(id,fn){document.querySelectorAll('#'+id+' .chip').forEach(b=>b.on
 chips('durations',v=>duration=Number(v));chips('ratios',v=>ratio=v);
 document.getElementById('photo').addEventListener('change',event=>{const file=event.target.files[0],wrap=document.getElementById('photoPreviewWrap');if(!file){wrap.style.display='none';return}if(file.size>7*1024*1024||!['image/png','image/jpeg','image/webp'].includes(file.type)){wrap.style.display='none';return}const reader=new FileReader();reader.onload=()=>{document.getElementById('photoPreview').src=reader.result;document.getElementById('photoName').textContent=file.name;wrap.style.display='block'};reader.readAsDataURL(file)});
 async function refresh(){try{let d=await api('/api/credits');document.getElementById('credits').textContent=d.credits}catch{document.getElementById('credits').textContent='—'}}
+async function checkProvider(){const box=document.getElementById('providerNotice');try{const d=await api('/api/config');box.replaceChildren();const b=document.createElement('b');b.textContent=d.generationEnabled?'Conexión con IA: activa':'Conexión con IA: pendiente';const p=document.createElement('p');p.style.margin='6px 0 0';p.textContent=d.generationEnabled?'El servidor tiene configurado el proveedor. Ya puedes probar la creación.':'Todavía falta conectar la clave privada del proveedor en el servidor. Las pantallas funcionan, pero no se generarán imágenes ni videos hasta completar ese paso.';box.append(b,p)}catch{box.textContent='No se pudo comprobar la conexión con el servidor. Intenta de nuevo más tarde.'}}
 document.getElementById('generate').onclick=async()=>{
  let p=document.getElementById('prompt').value.trim(),box=document.getElementById('result'),btn=document.getElementById('generate');
  if(p.length<5){alert('Escribe una descripción más completa.');return}
@@ -53,7 +54,7 @@ document.getElementById('generate').onclick=async()=>{
      if(i===89)box.textContent='La generación sigue en proceso. Vuelve a consultar tu trabajo más tarde.';
    }
  }catch(e){box.textContent=e.message+(e.data?.code==='PROVIDER_NOT_CONFIGURED'?' Falta configurar la clave API privada del servidor.':'')}
- finally{btn.disabled=false;btn.textContent='✦ Generar video'}
+ finally{btn.disabled=false;btn.textContent=mode==='createImage'?'✦ Crear imagen':'✦ Generar video'}
 };
-refresh();if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+refresh();checkProvider();if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 </script></body></html>
