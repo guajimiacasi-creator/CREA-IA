@@ -48,6 +48,36 @@ app.get('/api/credits', (req,res) => {
   res.json({ credits:u.credits, dailyFreeCredits:DAILY_FREE_CREDITS, resetsAtUTC:'00:00 UTC', demo:true });
 });
 
+app.post('/api/images', async (req,res) => {
+  const u = getUser(req);
+  const { prompt, aspectRatio='9:16' } = req.body || {};
+  if (typeof prompt !== 'string' || prompt.trim().length < 5 || prompt.length > 2000)
+    return res.status(400).json({error:'Escribe una descripción de entre 5 y 2000 caracteres.'});
+  if (!['9:16','16:9','1:1'].includes(aspectRatio)) return res.status(400).json({error:'Formato no válido.'});
+  if (!FAL_KEY) return res.status(503).json({error:'El motor de imágenes todavía no está conectado. Configura FAL_KEY en el servidor.',code:'PROVIDER_NOT_CONFIGURED'});
+  if (u.credits < CREDIT_COST) return res.status(402).json({error:'No tienes créditos disponibles hoy.'});
+  try {
+    const sizes = {'9:16':'portrait_16_9','16:9':'landscape_16_9','1:1':'square_hd'};
+    const upstream = await fetch('https://fal.run/fal-ai/flux/schnell',{
+      method:'POST',
+      headers:{'Authorization':`Key ${FAL_KEY}`,'Content-Type':'application/json'},
+      body:JSON.stringify({prompt:prompt.trim(),image_size:sizes[aspectRatio],num_images:1,output_format:'jpeg',enable_safety_checker:true}),
+      signal:AbortSignal.timeout(120_000)
+    });
+    const data = await upstream.json().catch(()=>({}));
+    if (!upstream.ok) return res.status(502).json({error:'El proveedor no pudo crear la imagen. Inténtalo de nuevo.'});
+    const imageUrl = data?.images?.[0]?.url;
+    try { const mediaUrl = new URL(imageUrl); if(mediaUrl.protocol!=='https:' || !['fal.media','v3.fal.media'].includes(mediaUrl.hostname) && !mediaUrl.hostname.endsWith('.fal.media')) throw new Error('invalid'); }
+    catch { return res.status(502).json({error:'El proveedor devolvió una imagen no válida. No se descontaron créditos.'}); }
+    const account = users.get(u.id);
+    account.credits -= CREDIT_COST;
+    saveUser(u.id,account);
+    res.json({imageUrl, prompt:data.prompt || prompt.trim(), width:data.images[0].width || null,height:data.images[0].height || null});
+  } catch {
+    res.status(502).json({error:'No se pudo completar la generación de imagen. Inténtalo de nuevo.'});
+  }
+});
+
 app.post('/api/generations', async (req,res) => {
   const u = getUser(req);
   const { prompt, mode='text', duration=5, aspectRatio='9:16', style='Cinematic', imageDataUrl } = req.body || {};
