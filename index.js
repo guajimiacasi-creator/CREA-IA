@@ -12,6 +12,8 @@ const PORT = Number(process.env.PORT || 3000);
 const DAILY_FREE_CREDITS = Math.max(0, Number(process.env.DAILY_FREE_CREDITS || 3));
 const CREDIT_COST = Math.max(1, Number(process.env.CREDIT_COST_PER_JOB || 1));
 const FAL_KEY = process.env.FAL_KEY || '';
+const AGNES_API_KEY = process.env.AGNES_API_KEY || '';
+const AGNES_VIDEO_MODEL = process.env.AGNES_VIDEO_MODEL || 'agnes-video-2.5-flash';
 
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.json({ limit: '12mb' }));
@@ -40,8 +42,9 @@ app.get('/api/config', (req,res) => res.json({
   app: 'CREA AI',
   dailyFreeCredits: DAILY_FREE_CREDITS,
   creditCost: CREDIT_COST,
-  providerConfigured: Boolean(FAL_KEY),
-  generationEnabled: Boolean(FAL_KEY)
+  providerConfigured: Boolean(AGNES_API_KEY || FAL_KEY),
+  videoProvider: AGNES_API_KEY ? 'agnes' : (FAL_KEY ? 'fal' : null),
+  generationEnabled: Boolean(AGNES_API_KEY || FAL_KEY)
 }));
 app.get('/api/credits', (req,res) => {
   const u = getUser(req);
@@ -88,19 +91,52 @@ app.post('/api/generations', async (req,res) => {
   if (!['9:16','16:9','1:1'].includes(aspectRatio)) return res.status(400).json({error:'Formato no válido.'});
   if (mode === 'image' && (typeof imageDataUrl !== 'string' || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(imageDataUrl) || imageDataUrl.length > 10 * 1024 * 1024))
     return res.status(400).json({error:'Selecciona una imagen PNG, JPG o WebP válida de hasta 7 MB.'});
-  if (!FAL_KEY) return res.status(503).json({
-    error:'El motor de video todavía no está conectado. Configura FAL_KEY en el servidor para habilitar generaciones reales.',
+  if (!AGNES_API_KEY && !FAL_KEY) return res.status(503).json({
+    error:'El motor de video todavía no está conectado. Configura AGNES_API_KEY en el servidor para habilitar generaciones reales.',
     code:'PROVIDER_NOT_CONFIGURED'
   });
   if (u.credits < CREDIT_COST) return res.status(402).json({error:'No tienes créditos disponibles hoy.'});
 
-  const model = mode === 'image'
-    ? (process.env.FAL_IMAGE_TO_VIDEO_MODEL || 'kling/v4/image-to-video')
-    : (process.env.FAL_TEXT_TO_VIDEO_MODEL || 'kling/v4/text-to-video');
-
   try {
+    if (AGNES_API_KEY) {
+      const seconds = Math.min(12, Math.max(4, Number(duration)));
+      const payload = {
+        model: AGNES_VIDEO_MODEL,
+        prompt: `${prompt.trim()}\\nVisual style: ${style}.`,
+        mode: mode === 'image' ? 'img2video' : 'text',
+        seconds: String(seconds),
+        size: '720P',
+        aspect_ratio: aspectRatio,
+        n: 1
+      };
+      if (mode === 'image') payload.first_frame = imageDataUrl;
+      const upstream = await fetch('https://apihub.agnes-ai.com/v1/videos', {
+        method:'POST',
+        headers:{'Authorization':`Bearer ${AGNES_API_KEY}`,'Content-Type':'application/json'},
+        body:JSON.stringify(payload),
+        signal:AbortSignal.timeout(45_000)
+      });
+      const data = await upstream.json().catch(()=>({}));
+      if (!upstream.ok) {
+        const message = String(data?.error?.message || data?.message || '');
+        return res.status(502).json({error: message.includes('rate') || upstream.status === 429
+          ? 'El servicio gratuito está ocupado. Espera un minuto e inténtalo otra vez.'
+          : 'El proveedor gratuito no aceptó la solicitud. Revisa que la cuenta y el modelo estén habilitados.', providerStatus:upstream.status});
+      }
+      const id = data.video_id || data.id || data.task_id;
+      if (!id) return res.status(502).json({error:'El proveedor respondió sin un identificador de video. No se descontaron créditos.'});
+      const current = users.get(u.id);
+      current.credits -= CREDIT_COST;
+      saveUser(u.id,current);
+      jobs.set(String(id),{userId:u.id,provider:{video_id:String(id)},model:AGNES_VIDEO_MODEL,providerName:'agnes',createdAt:Date.now(),status:'queued',refunded:false,result:null});
+      return res.status(202).json({id:String(id),status:'queued',message:'Solicitud enviada al motor gratuito.'});
+    }
+
+    const model = mode === 'image'
+      ? (process.env.FAL_IMAGE_TO_VIDEO_MODEL || 'kling/v4/image-to-video')
+      : (process.env.FAL_TEXT_TO_VIDEO_MODEL || 'kling/v4/text-to-video');
     const endpoint = `https://queue.fal.run/${model}`;
-    const styledPrompt = `${prompt.trim()}\nVisual style: ${style}.`;
+    const styledPrompt = `${prompt.trim()}\\nVisual style: ${style}.`;
     const payload = mode === 'image'
       ? { prompt: styledPrompt, start_image_url: imageDataUrl, duration: Number(duration), resolution: '720p' }
       : { prompt: styledPrompt, duration: Number(duration), aspect_ratio: aspectRatio, resolution: '720p' };
@@ -119,7 +155,7 @@ app.post('/api/generations', async (req,res) => {
     current.credits -= CREDIT_COST;
     saveUser(u.id,current);
     const id = data.request_id;
-    jobs.set(id,{userId:u.id, provider:data, model, createdAt:Date.now(), status:'queued', refunded:false, result:null});
+    jobs.set(id,{userId:u.id,provider:data,model,providerName:'fal',createdAt:Date.now(),status:'queued',refunded:false,result:null});
     res.status(202).json({id,status:'queued',message:'Solicitud enviada al proveedor.'});
   } catch (e) {
     res.status(502).json({error:'No se pudo contactar al proveedor de video.'});
@@ -132,11 +168,39 @@ app.get('/api/generations/:id', async (req,res) => {
   if (!job || job.userId !== u.id) return res.status(404).json({error:'Generación no encontrada.'});
   if (job.status === 'completed') return res.json({status:'completed',videoUrl:job.result?.video?.url || null,result:job.result});
   if (job.status === 'failed') return res.json({status:'failed',error:'El proveedor no pudo completar el video.'});
-  const statusUrl = job.provider.status_url;
-  const responseUrl = job.provider.response_url;
-  const isFalUrl = value => { try { const url = new URL(value); return url.protocol === 'https:' && (url.hostname === 'fal.run' || url.hostname.endsWith('.fal.run')); } catch { return false; } };
-  if (!isFalUrl(statusUrl) || !isFalUrl(responseUrl)) return res.status(502).json({error:'El proveedor devolvió enlaces de seguimiento no válidos.'});
   try {
+    if (job.providerName === 'agnes') {
+      const pollUrl = new URL('https://apihub.agnes-ai.com/agnesapi');
+      pollUrl.searchParams.set('video_id', job.provider.video_id);
+      pollUrl.searchParams.set('model_name', job.model);
+      const r = await fetch(pollUrl, {headers:{'Authorization':`Bearer ${AGNES_API_KEY}`},signal:AbortSignal.timeout(25_000)});
+      const data = await r.json().catch(()=>({}));
+      if (!r.ok) return res.status(502).json({error:'No se pudo consultar el estado del video.'});
+      const state = String(data.status || '').toLowerCase();
+      if (['completed','succeeded','success','done'].includes(state)) {
+        const videoUrl = data.url || data.video_url || data.video?.url || data.output?.url;
+        try { const mediaUrl = new URL(videoUrl); if(mediaUrl.protocol !== 'https:') throw new Error('invalid'); }
+        catch { return res.status(502).json({error:'El proveedor terminó el trabajo pero no devolvió un enlace de video válido.'}); }
+        job.status = 'completed';
+        job.result = {video:{url:videoUrl}};
+        return res.json({status:'completed',videoUrl,result:job.result});
+      }
+      if (['failed','error','cancelled','canceled'].includes(state)) {
+        job.status = 'failed';
+        if (!job.refunded) {
+          const account = users.get(job.userId);
+          if (account && account.day === todayUTC()) account.credits = Math.min(DAILY_FREE_CREDITS, account.credits + CREDIT_COST);
+          job.refunded = true;
+        }
+        return res.json({status:'failed',error:'El proveedor no pudo completar el video. El crédito de prueba fue devuelto.'});
+      }
+      return res.json({status:state.includes('progress') || state === 'running' ? 'processing' : 'queued'});
+    }
+
+    const statusUrl = job.provider.status_url;
+    const responseUrl = job.provider.response_url;
+    const isFalUrl = value => { try { const url = new URL(value); return url.protocol === 'https:' && (url.hostname === 'fal.run' || url.hostname.endsWith('.fal.run')); } catch { return false; } };
+    if (!isFalUrl(statusUrl) || !isFalUrl(responseUrl)) return res.status(502).json({error:'El proveedor devolvió enlaces de seguimiento no válidos.'});
     const r = await fetch(statusUrl,{headers:{'Authorization':`Key ${FAL_KEY}`},signal:AbortSignal.timeout(20_000)});
     const data = await r.json().catch(()=>({}));
     if (!r.ok) return res.status(502).json({error:'No se pudo consultar el estado del proveedor.'});
