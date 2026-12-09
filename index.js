@@ -57,8 +57,8 @@ app.post('/api/images', async (req,res) => {
   if (!FAL_KEY) return res.status(503).json({error:'El motor de imágenes todavía no está conectado. Configura FAL_KEY en el servidor.',code:'PROVIDER_NOT_CONFIGURED'});
   if (u.credits < CREDIT_COST) return res.status(402).json({error:'No tienes créditos disponibles hoy.'});
   try {
-    const sizes = {'9:16':'portrait_16_9','16:9':'landscape_16_9','1:1':'square_hd'};
-    const upstream = await fetch('https://fal.run/fal-ai/flux/schnell',{
+    const sizes = {'9:16':'portrait_16_9','16:9':'landscape_16_9','1:1':'square'};
+    const upstream = await fetch('https://fal.run/fal-ai/flux-1/schnell',{
       method:'POST',
       headers:{'Authorization':`Key ${FAL_KEY}`,'Content-Type':'application/json'},
       body:JSON.stringify({prompt:prompt.trim(),image_size:sizes[aspectRatio],num_images:1,output_format:'jpeg',enable_safety_checker:true}),
