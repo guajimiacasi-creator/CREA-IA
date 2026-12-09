@@ -1,0 +1,45 @@
+name: Mi Biblia checks
+on:
+  push:
+    branches: [mi-biblia]
+    paths:
+      - 'biblia/**'
+      - '.github/workflows/mi-biblia-check.yml'
+  pull_request:
+    branches: [mi-biblia]
+    paths:
+      - 'biblia/**'
+      - '.github/workflows/mi-biblia-check.yml'
+jobs:
+  validate-bible:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Validate all 66 Bible books and verse records
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const path = require('path');
+          const dir = 'biblia/data';
+          const files = fs.readdirSync(dir).filter(x => /^\\d{2}\\.content\\.json$/.test(x)).sort();
+          if (files.length !== 66) throw new Error('Expected 66 books, found ' + files.length);
+          let total = 0;
+          for (let i = 1; i <= 66; i++) {
+            const name = String(i).padStart(2, '0') + '.content.json';
+            if (!files.includes(name)) throw new Error('Missing ' + name);
+            const rows = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
+            if (!Array.isArray(rows) || rows.length === 0) throw new Error('Invalid book ' + name);
+            for (const row of rows) {
+              if (!row.title || !/\\s\\d+:\\d+$/.test(row.title) || !row.content) throw new Error('Invalid verse in ' + name);
+            }
+            total += rows.length;
+          }
+          const html = fs.readFileSync('biblia/index.html', 'utf8');
+          for (const fn of ['openReader','renderChapter','searchBible','saveVerse','chapterNext']) {
+            if (!html.includes('function ' + fn)) throw new Error('Missing reader function ' + fn);
+          }
+          console.log('Validated 66 books and ' + total + ' verse records.');
+          NODE
