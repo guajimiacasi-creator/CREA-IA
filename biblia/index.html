@@ -1,55 +1,55 @@
 <!doctype html>
 <html lang="es">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#173c32">
-<title>Mi Biblia</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#173c32"><title>Mi Biblia</title>
 <style>
 :root{--green:#173c32;--gold:#d5b56d;--paper:#fbf8f0;--ink:#242820;--muted:#77796f;--card:#fff;--line:#e9e3d6}
-*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:Georgia,serif}
-header{background:linear-gradient(140deg,#173c32,#285a48);color:white;padding:28px 20px 24px;border-radius:0 0 24px 24px}
-.brand{font:700 13px Arial;letter-spacing:3px;color:#e8d39d}.hero{font-size:30px;margin:13px 0 5px}.sub{font:14px Arial;color:#e2e8df}
-main{max-width:760px;margin:auto;padding:18px 16px 90px}.search{display:flex;gap:8px;margin-top:0}
-input{width:100%;border:1px solid var(--line);border-radius:14px;padding:14px;font:15px Arial;background:white;outline:none}
-h2{font-size:21px;margin:25px 0 12px}.tabs{display:flex;gap:8px;overflow:auto;padding-bottom:4px}
-.tab,button{border:0;border-radius:22px;padding:10px 15px;background:#e9e5d9;color:var(--green);font:600 13px Arial;white-space:nowrap}
-.tab.active{background:var(--green);color:white}
-.daily{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:18px}
-.daily small{font:700 11px Arial;letter-spacing:1.5px;color:#96773b}.verse{font-size:20px;line-height:1.5;margin:10px 0}.ref{font:13px Arial;color:var(--muted)}
-.bookgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-.book{background:white;border:1px solid var(--line);border-radius:13px;padding:14px;text-align:left;color:var(--ink);white-space:normal}
-.book strong{display:block;font:600 15px Arial}.book span{display:block;font:12px Arial;color:var(--muted);margin-top:5px}
-.notice{font:13px/1.5 Arial;color:var(--muted);margin:18px 2px}
-nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:10px 5px calc(10px + env(safe-area-inset-bottom));font:12px Arial}
-nav button{background:transparent;padding:8px;color:var(--muted)}nav button.active{color:var(--green);background:#edf1eb}
-#reader{display:none;position:fixed;inset:0;background:var(--paper);z-index:5;overflow:auto;padding:20px}
-#reader .close{float:right}#reader h1{margin-top:50px}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:Georgia,serif}body.dark{--paper:#171d1a;--ink:#f1eee5;--card:#222b26;--line:#39443d;--muted:#b6b9af}
+header{background:linear-gradient(140deg,#173c32,#285a48);color:white;padding:25px 20px 22px;border-radius:0 0 24px 24px}.brand{font:700 12px Arial;letter-spacing:3px;color:#e8d39d}.hero{font-size:29px;margin:10px 0 5px}.sub{font:14px Arial;color:#e2e8df}
+main{max-width:760px;margin:auto;padding:16px 15px 100px}input,select{width:100%;border:1px solid var(--line);border-radius:13px;padding:13px;font:15px Arial;background:var(--card);color:var(--ink);outline:none}h2{font-size:21px;margin:24px 0 12px}.tabs{display:flex;gap:7px;overflow:auto;padding-bottom:4px}.tab,button{border:0;border-radius:22px;padding:10px 14px;background:#e9e5d9;color:var(--green);font:600 13px Arial;white-space:nowrap}.tab.active{background:var(--green);color:white}
+.daily{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:17px;margin-top:14px}.daily small{font:700 11px Arial;letter-spacing:1.5px;color:#96773b}.verse{font-size:19px;line-height:1.5;margin:9px 0}.ref{font:13px Arial;color:var(--muted)}
+.bookgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.book{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:14px;text-align:left;color:var(--ink);white-space:normal}.book strong{display:block;font:600 15px Arial}.book span{display:block;font:12px Arial;color:var(--muted);margin-top:5px}.notice{font:12px/1.5 Arial;color:var(--muted);margin:18px 2px}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:9px 4px calc(9px + env(safe-area-inset-bottom));font:12px Arial}nav button{background:transparent;padding:8px;color:var(--muted)}nav button.active{color:var(--green);background:#edf1eb}
+#reader{display:none;position:fixed;inset:0;background:var(--paper);z-index:5;overflow:auto;padding:16px 17px 35px}#reader .top{display:flex;justify-content:space-between;align-items:center;gap:10px;position:sticky;top:-16px;background:var(--paper);padding:10px 0}#reader h1{font-size:27px;margin:24px 0 8px}#reader .controls{display:grid;grid-template-columns:1fr 1fr;gap:8px}.verses{max-width:700px;margin:20px auto;font-size:19px;line-height:1.85}.vrow{padding:8px 0;border-bottom:1px solid var(--line)}.vnum{font:700 12px Arial;color:#9a7c43;margin-right:7px}.fav{float:right;background:transparent;padding:4px 8px;color:#a27d37}.readerNav{display:flex;justify-content:space-between;gap:8px;margin:22px 0}.readerNav button{flex:1}
+#results .result{background:var(--card);padding:12px;border-radius:12px;margin:8px 0;border:1px solid var(--line);line-height:1.5}
 @media(min-width:600px){.bookgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-</style>
-</head>
+</style></head>
 <body>
-<header><div class="brand">MI BIBLIA</div><div class="hero">La Palabra de Dios</div><div class="sub">Un espacio para leer, meditar y crecer en la fe.</div></header>
-<main>
-<div class="search"><input id="search" placeholder="Buscar un libro de la Biblia…" aria-label="Buscar libro"></div>
-<section class="daily"><small>VERSÍCULO DEL DÍA</small><div class="verse">“Lámpara es á mis pies tu palabra, y lumbrera á mi camino.”</div><div class="ref">Salmos 119:105 · Reina-Valera 1909</div></section>
-<h2>Explora la Biblia</h2>
+<header><div class="brand">MI BIBLIA · REINA-VALERA 1909</div><div class="hero">La Palabra de Dios</div><div class="sub">Lee, medita y crece en la fe, cada día.</div></header>
+<main id="home">
+<input id="search" placeholder="Buscar un libro…" aria-label="Buscar libro">
+<section class="daily"><small>VERSÍCULO DEL DÍA</small><div class="verse" id="dailyVerse">“Lámpara es á mis pies tu palabra, y lumbrera á mi camino.”</div><div class="ref" id="dailyRef">Salmos 119:105 · Reina-Valera 1909</div></section>
+<h2 id="sectionTitle">Explora los 66 libros</h2>
 <div class="tabs"><button class="tab active" data-group="all">Todos</button><button class="tab" data-group="old">Antiguo Testamento</button><button class="tab" data-group="new">Nuevo Testamento</button></div>
-<div id="books" class="bookgrid" aria-live="polite"></div>
-<p class="notice">Versión de lectura prevista: Reina-Valera 1909. Estamos preparando la incorporación y comprobación del texto completo de cada libro.</p>
+<div id="books" class="bookgrid"></div><p class="notice">Texto Reina-Valera 1909. Los libros se descargan al abrirlos y quedan disponibles en el almacenamiento del dispositivo.</p>
+<section id="results" hidden><h2>Resultados de búsqueda</h2><div id="resultList"></div></section>
+<section id="favorites" hidden><h2>Mis versículos guardados</h2><div id="favoriteList"></div></section>
 </main>
-<div id="reader"><button class="close" onclick="closeReader()">Cerrar ✕</button><h1 id="bookTitle"></h1><p id="readerMessage">El texto completo de este libro se incorporará cuando terminemos de validar la Biblia.</p></div>
-<nav><button class="active">📖<br>Leer</button><button onclick="alert('Los favoritos estarán disponibles cuando conectemos el texto bíblico completo.')">♡<br>Favoritos</button><button onclick="document.getElementById('search').focus()">⌕<br>Buscar</button></nav>
+<div id="reader"><div class="top"><button onclick="closeReader()">← Volver</button><button onclick="toggleDark()" id="darkBtn">☾ Modo noche</button></div><h1 id="bookTitle"></h1><div class="controls"><select id="chapterSelect" aria-label="Capítulo"></select><button onclick="chapterNext()">Siguiente capítulo →</button></div><div id="verses" class="verses">Cargando texto…</div><div class="readerNav"><button onclick="chapterPrev()">← Anterior</button><button onclick="chapterNext()">Siguiente →</button></div></div>
+<nav><button class="active" onclick="showTab('read',this)">📖<br>Leer</button><button onclick="showTab('favorites',this)">♡<br>Favoritos</button><button onclick="showTab('search',this)">⌕<br>Buscar</button></nav>
 <script>
-const oldBooks="Génesis Éxodo Levítico Números Deuteronomio Josué Jueces Rut 1 Samuel 2 Samuel 1 Reyes 2 Reyes 1 Crónicas 2 Crónicas Esdras Nehemías Ester Job Salmos Proverbios Eclesiastés Cantares Isaías Jeremías Lamentaciones Ezequiel Daniel Oseas Joel Amós Abdías Jonás Miqueas Nahum Habacuc Sofonías Hageo Zacarías Malaquías".split("|");
-const newBooks="Mateo Marcos Lucas Juan Hechos Romanos 1 Corintios 2 Corintios Gálatas Efesios Filipenses Colosenses 1 Tesalonicenses 2 Tesalonicenses 1 Timoteo 2 Timoteo Tito Filemón Hebreos Santiago 1 Pedro 2 Pedro 1 Juan 2 Juan 3 Juan Judas Apocalipsis".split("|");
-const books=[...oldBooks.map(name=>({name,group:"old"})),...newBooks.map(name=>({name,group:"new"}))];
-let group="all";
-function render(){const q=document.getElementById("search").value.toLocaleLowerCase("es");const list=books.filter(b=>(group==="all"||b.group===group)&&b.name.toLocaleLowerCase("es").includes(q));document.getElementById("books").innerHTML=list.map(b=>'<button class="book" onclick="openReader(\''+b.name.replace(/'/g,"\\'")+'\')"><strong>'+b.name+'</strong><span>'+(b.group==="old"?"Antiguo Testamento":"Nuevo Testamento")+'</span></button>').join("")||'<p>No se encontraron libros.</p>'}
-function openReader(name){document.getElementById("bookTitle").textContent=name;document.getElementById("reader").style.display="block"}
-function closeReader(){document.getElementById("reader").style.display="none"}
-document.getElementById("search").addEventListener("input",render);
-document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));b.classList.add("active");group=b.dataset.group;render()}));
-render();
-</script>
-</body></html>
+const oldBooks=["Génesis","Éxodo","Levítico","Números","Deuteronomio","Josué","Jueces","Rut","1 Samuel","2 Samuel","1 Reyes","2 Reyes","1 Crónicas","2 Crónicas","Esdras","Nehemías","Ester","Job","Salmos","Proverbios","Eclesiastés","Cantares","Isaías","Jeremías","Lamentaciones","Ezequiel","Daniel","Oseas","Joel","Amós","Abdías","Jonás","Miqueas","Nahum","Habacuc","Sofonías","Hageo","Zacarías","Malaquías"];
+const newBooks=["Mateo","Marcos","Lucas","Juan","Hechos","Romanos","1 Corintios","2 Corintios","Gálatas","Efesios","Filipenses","Colosenses","1 Tesalonicenses","2 Tesalonicenses","1 Timoteo","2 Timoteo","Tito","Filemón","Hebreos","Santiago","1 Pedro","2 Pedro","1 Juan","2 Juan","3 Juan","Judas","Apocalipsis"];
+const books=[...oldBooks.map((name,i)=>({name,id:i+1,group:"old"})),...newBooks.map((name,i)=>({name,id:i+40,group:"new"}))];
+let group="all",currentBook=null,currentChapter=1,currentVerses=[],activeView="read";
+const cache=new Map();const favorites=()=>JSON.parse(localStorage.getItem("miBibliaFavorites")||"[]");
+function render(){const q=document.getElementById("search").value.toLocaleLowerCase("es");const list=books.filter(b=>(group==="all"||b.group===group)&&b.name.toLocaleLowerCase("es").includes(q));document.getElementById("books").innerHTML=list.map(b=>'<button class="book" onclick="openReader('+b.id+')"><strong>'+b.name+'</strong><span>'+(b.group==="old"?"Antiguo Testamento":"Nuevo Testamento")+'</span></button>').join("")||'<p>No se encontraron libros.</p>'}
+async function loadBook(id){if(cache.has(id))return cache.get(id);const res=await fetch('data/'+String(id).padStart(2,'0')+'.content.json');if(!res.ok)throw Error('No se pudo cargar este libro. Comprueba tu conexión e inténtalo otra vez.');const data=await res.json();cache.set(id,data);try{localStorage.setItem('miBibliaBook'+id,JSON.stringify(data))}catch(e){}return data}
+function clean(html){const d=document.createElement('div');d.innerHTML=html;return d.textContent.replace(/\s+/g,' ').trim()}
+function chapterRows(data){return data.map(x=>{const m=x.title.match(/:(\d+)$/);return {chapter:m?Number(x.title.split(':').slice(-2,-1)[0]):1,verse:m?Number(m[1]):1,text:clean(x.content)}})}
+async function openReader(id){currentBook=books.find(b=>b.id===id);document.getElementById('bookTitle').textContent=currentBook.name;document.getElementById('reader').style.display='block';document.getElementById('verses').textContent='Cargando texto…';try{const raw=await loadBook(id);const rows=chapterRows(raw);const chapters=[...new Set(rows.map(x=>x.chapter))].sort((a,b)=>a-b);const sel=document.getElementById('chapterSelect');sel.innerHTML=chapters.map(c=>'<option value="'+c+'">Capítulo '+c+'</option>').join('');sel.onchange=()=>renderChapter(rows,Number(sel.value));renderChapter(rows,chapters[0]||1)}catch(e){document.getElementById('verses').textContent=e.message}}
+function renderChapter(rows,chapter){currentChapter=chapter;currentVerses=rows.filter(x=>x.chapter===chapter);document.getElementById('chapterSelect').value=chapter;document.getElementById('verses').innerHTML=currentVerses.map(v=>'<div class="vrow"><button class="fav" onclick="saveVerse('+v.verse+')" title="Guardar versículo">♡</button><span class="vnum">'+v.verse+'</span>'+v.text+'</div>').join('')}
+function chapterPrev(){const s=document.getElementById('chapterSelect');if(s.selectedIndex>0){s.selectedIndex--;s.onchange()}}
+function chapterNext(){const s=document.getElementById('chapterSelect');if(s.selectedIndex<s.options.length-1){s.selectedIndex++;s.onchange()}}
+function closeReader(){document.getElementById('reader').style.display='none'}
+function saveVerse(n){const v=currentVerses.find(x=>x.verse===n);let f=favorites();const key=currentBook.id+':'+currentChapter+':'+n;if(f.some(x=>x.key===key)){f=f.filter(x=>x.key!==key)}else{f.unshift({key,book:currentBook.name,chapter:currentChapter,verse:n,text:v.text})}localStorage.setItem('miBibliaFavorites',JSON.stringify(f));alert('Lista de favoritos actualizada.')}
+function renderFavorites(){const f=favorites();document.getElementById('favoriteList').innerHTML=f.length?f.map(x=>'<div class="result"><b>'+x.book+' '+x.chapter+':'+x.verse+'</b><p>'+x.text+'</p><button onclick="removeFavorite(\''+x.key+'\')">Quitar</button></div>').join(''):'<p>Aún no has guardado versículos. Toca ♡ mientras lees.</p>'}
+function removeFavorite(key){localStorage.setItem('miBibliaFavorites',JSON.stringify(favorites().filter(x=>x.key!==key)));renderFavorites()}
+function showTab(tab,btn){document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));btn.classList.add('active');document.getElementById('books').hidden=tab!=='read';document.querySelector('.tabs').hidden=tab!=='read';document.getElementById('search').hidden=tab==='favorites';document.getElementById('sectionTitle').hidden=tab!=='read';document.querySelector('.daily').hidden=tab!=='read';document.getElementById('favorites').hidden=tab!=='favorites';document.getElementById('results').hidden=tab!=='search';activeView=tab;if(tab==='favorites')renderFavorites();if(tab==='search'){document.getElementById('search').placeholder='Buscar palabra o frase bíblica…';document.getElementById('search').value='';document.getElementById('resultList').innerHTML='<p>Escribe una palabra o frase para buscar en los libros.</p>'}else document.getElementById('search').placeholder='Buscar un libro…';}
+async function searchBible(q){const out=document.getElementById('resultList');if(q.trim().length<3){out.innerHTML='<p>Escribe al menos 3 letras.</p>';return}out.innerHTML='<p>Buscando en los libros…</p>';let hits=[];for(let id=1;id<=66&&hits.length<40;id++){try{const data=await loadBook(id);for(const v of data){if(clean(v.content).toLocaleLowerCase('es').includes(q.toLocaleLowerCase('es'))){hits.push('<div class="result"><b>'+v.title+'</b><p>'+clean(v.content)+'</p></div>');if(hits.length>=40)break}}}catch(e){}}out.innerHTML=hits.join('')||'<p>No se encontraron coincidencias.</p>'}
+let timer;document.getElementById('search').addEventListener('input',e=>{if(activeView==='search'){clearTimeout(timer);timer=setTimeout(()=>searchBible(e.target.value),450)}else render()});
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');group=b.dataset.group;render()}));
+function toggleDark(){document.body.classList.toggle('dark');localStorage.setItem('miBibliaDark',document.body.classList.contains('dark')?'1':'0')}
+if(localStorage.getItem('miBibliaDark')==='1')document.body.classList.add('dark');render();
+</script></body></html>
