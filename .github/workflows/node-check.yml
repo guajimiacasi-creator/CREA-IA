@@ -1,0 +1,28 @@
+name: Check Node.js server syntax
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "index.js"
+      - "package.json"
+      - ".github/workflows/node-check.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "index.js"
+      - "package.json"
+      - ".github/workflows/node-check.yml"
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Check server JavaScript syntax
+        run: node --check index.js
+      - name: Validate package metadata
+        run: node -e "JSON.parse(require('fs').readFileSync('package.json', 'utf8'))"
