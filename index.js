@@ -13,7 +13,8 @@ const DAILY_FREE_CREDITS = Math.max(0, Number(process.env.DAILY_FREE_CREDITS || 
 const CREDIT_COST = Math.max(1, Number(process.env.CREDIT_COST_PER_JOB || 1));
 const FAL_KEY = process.env.FAL_KEY || '';
 const AGNES_API_KEY = process.env.AGNES_API_KEY || '';
-const AGNES_VIDEO_MODEL = process.env.AGNES_VIDEO_MODEL || 'agnes-video-v2.0';
+const AGNES_VIDEO_MODEL = process.env.AGNES_VIDEO_MODEL || 'agnes-video-2.5-flash';
+const AGNES_IMAGE_MODEL = process.env.AGNES_IMAGE_MODEL || 'agnes-image-2.5-flash';
 
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.json({ limit: '12mb' }));
@@ -44,6 +45,7 @@ app.get('/api/config', (req,res) => res.json({
   creditCost: CREDIT_COST,
   providerConfigured: Boolean(AGNES_API_KEY || FAL_KEY),
   videoProvider: AGNES_API_KEY ? 'agnes' : (FAL_KEY ? 'fal' : null),
+  imageProvider: AGNES_API_KEY ? 'agnes' : (FAL_KEY ? 'fal' : null),
   generationEnabled: Boolean(AGNES_API_KEY || FAL_KEY)
 }));
 app.get('/api/credits', (req,res) => {
@@ -57,25 +59,38 @@ app.post('/api/images', async (req,res) => {
   if (typeof prompt !== 'string' || prompt.trim().length < 5 || prompt.length > 2000)
     return res.status(400).json({error:'Escribe una descripción de entre 5 y 2000 caracteres.'});
   if (!['9:16','16:9','1:1'].includes(aspectRatio)) return res.status(400).json({error:'Formato no válido.'});
-  if (!FAL_KEY) return res.status(503).json({error:'El motor de imágenes todavía no está conectado. Configura FAL_KEY en el servidor.',code:'PROVIDER_NOT_CONFIGURED'});
+  if (!AGNES_API_KEY && !FAL_KEY) return res.status(503).json({error:'El motor de imágenes todavía no está conectado. Configura AGNES_API_KEY en el servidor.',code:'PROVIDER_NOT_CONFIGURED'});
   if (u.credits < CREDIT_COST) return res.status(402).json({error:'No tienes créditos disponibles hoy.'});
   try {
-    const sizes = {'9:16':'portrait_16_9','16:9':'landscape_16_9','1:1':'square'};
-    const upstream = await fetch('https://fal.run/fal-ai/flux-1/schnell',{
-      method:'POST',
-      headers:{'Authorization':`Key ${FAL_KEY}`,'Content-Type':'application/json'},
-      body:JSON.stringify({prompt:prompt.trim(),image_size:sizes[aspectRatio],num_images:1,output_format:'jpeg',enable_safety_checker:true}),
-      signal:AbortSignal.timeout(120_000)
-    });
-    const data = await upstream.json().catch(()=>({}));
-    if (!upstream.ok) return res.status(502).json({error:'El proveedor no pudo crear la imagen. Inténtalo de nuevo.'});
-    const imageUrl = data?.images?.[0]?.url;
-    try { const mediaUrl = new URL(imageUrl); if(mediaUrl.protocol!=='https:' || !['fal.media','v3.fal.media'].includes(mediaUrl.hostname) && !mediaUrl.hostname.endsWith('.fal.media')) throw new Error('invalid'); }
+    let imageUrl, width=null, height=null;
+    if (AGNES_API_KEY) {
+      const sizes = {'9:16':'768x1365','16:9':'1365x768','1:1':'1024x1024'};
+      const upstream = await fetch('https://apihub.agnes-ai.com/v1/images/generations',{
+        method:'POST',
+        headers:{'Authorization':`Bearer ${AGNES_API_KEY}`,'Content-Type':'application/json'},
+        body:JSON.stringify({model:AGNES_IMAGE_MODEL,prompt:prompt.trim(),size:sizes[aspectRatio],n:1}),
+        signal:AbortSignal.timeout(120_000)
+      });
+      const data = await upstream.json().catch(()=>({}));
+      if (!upstream.ok) return res.status(502).json({error:upstream.status===401?'Agnes no aceptó la clave configurada.':'Agnes no pudo crear la imagen. Comprueba el acceso al modelo e inténtalo más tarde.',providerStatus:upstream.status});
+      imageUrl = data?.data?.[0]?.url || data?.images?.[0]?.url;
+      width = data?.data?.[0]?.width || null; height = data?.data?.[0]?.height || null;
+    } else {
+      const sizes = {'9:16':'portrait_16_9','16:9':'landscape_16_9','1:1':'square'};
+      const upstream = await fetch('https://fal.run/fal-ai/flux-1/schnell',{
+        method:'POST',
+        headers:{'Authorization':`Key ${FAL_KEY}`,'Content-Type':'application/json'},
+        body:JSON.stringify({prompt:prompt.trim(),image_size:sizes[aspectRatio],num_images:1,output_format:'jpeg',enable_safety_checker:true}),
+        signal:AbortSignal.timeout(120_000)
+      });
+      const data = await upstream.json().catch(()=>({}));
+      if (!upstream.ok) return res.status(502).json({error:'El proveedor no pudo crear la imagen. Inténtalo de nuevo.'});
+      imageUrl = data?.images?.[0]?.url; width=data?.images?.[0]?.width||null; height=data?.images?.[0]?.height||null;
+    }
+    try { const mediaUrl = new URL(imageUrl); if(mediaUrl.protocol!=='https:') throw new Error('invalid'); }
     catch { return res.status(502).json({error:'El proveedor devolvió una imagen no válida. No se descontaron créditos.'}); }
-    const account = users.get(u.id);
-    account.credits -= CREDIT_COST;
-    saveUser(u.id,account);
-    res.json({imageUrl, prompt:data.prompt || prompt.trim(), width:data.images[0].width || null,height:data.images[0].height || null});
+    const account = users.get(u.id); account.credits -= CREDIT_COST; saveUser(u.id,account);
+    res.json({imageUrl,prompt:prompt.trim(),width,height});
   } catch {
     res.status(502).json({error:'No se pudo completar la generación de imagen. Inténtalo de nuevo.'});
   }
@@ -99,30 +114,17 @@ app.post('/api/generations', async (req,res) => {
 
   try {
     if (AGNES_API_KEY) {
-      // Agnes Video V2.0 accepts public image URLs for image-to-video.
-      // CREA currently receives a private data URL from the browser, so reject
-      // that mode clearly until a secure image-hosting step is added.
-      if (mode === 'image') {
-        return res.status(501).json({
-          error:'La opción imagen a video todavía necesita una conexión segura para alojar la imagen. Por ahora usa texto a video.',
-          code:'IMAGE_HOSTING_NOT_CONFIGURED'
-        });
-      }
-      const seconds = Number(duration) <= 5 ? 5 : 10;
-      const frames = seconds * 24 + 1; // Agnes requires 8n + 1 frames.
-      const dimensions = aspectRatio === '9:16'
-        ? {width:768,height:1365}
-        : aspectRatio === '1:1'
-          ? {width:1024,height:1024}
-          : {width:1152,height:768};
+      const seconds = String(Math.max(4,Math.min(12,Number(duration))));
       const payload = {
         model: AGNES_VIDEO_MODEL,
         prompt: `${prompt.trim()}\\nVisual style: ${style}.`,
-        width: dimensions.width,
-        height: dimensions.height,
-        num_frames: frames,
-        frame_rate: 24
+        mode: mode === 'image' ? 'img2video' : 'text',
+        seconds,
+        size: '720P',
+        aspect_ratio: aspectRatio,
+        n: 1
       };
+      if (mode === 'image') payload.first_frame = imageDataUrl;
       const upstream = await fetch('https://apihub.agnes-ai.com/v1/videos', {
         method:'POST',
         headers:{'Authorization':`Bearer ${AGNES_API_KEY}`,'Content-Type':'application/json'},
@@ -130,20 +132,15 @@ app.post('/api/generations', async (req,res) => {
         signal:AbortSignal.timeout(60_000)
       });
       const data = await upstream.json().catch(()=>({}));
-      if (!upstream.ok) {
-        const message = String(data?.error?.message || data?.message || '');
-        return res.status(502).json({error: upstream.status === 429
-          ? 'Agnes está ocupado o alcanzó el límite gratuito. Espera un minuto e inténtalo otra vez.'
-          : upstream.status === 401
-            ? 'Agnes no aceptó la clave configurada. Revisa la conexión de la cuenta.'
-            : 'Agnes no aceptó la solicitud. Comprueba el acceso de la cuenta y vuelve a intentarlo.',
-          providerStatus:upstream.status});
-      }
-      const id = data.video_id || data.id;
+      if (!upstream.ok) return res.status(502).json({error: upstream.status === 429 || upstream.status === 503
+        ? 'Agnes tiene la cola de videos llena o alcanzó un límite. Espera un poco antes de reintentar.'
+        : upstream.status === 401
+          ? 'Agnes no aceptó la clave configurada. Revisa la conexión de la cuenta.'
+          : 'Agnes no aceptó la solicitud. Comprueba el acceso del modelo y vuelve a intentarlo.',
+        providerStatus:upstream.status});
+      const id = data.video_id || data.id || data.task_id;
       if (!id) return res.status(502).json({error:'Agnes respondió sin un identificador de video. No se descontaron créditos.'});
-      const current = users.get(u.id);
-      current.credits -= CREDIT_COST;
-      saveUser(u.id,current);
+      const current = users.get(u.id); current.credits -= CREDIT_COST; saveUser(u.id,current);
       jobs.set(String(id),{userId:u.id,provider:{video_id:String(id)},model:AGNES_VIDEO_MODEL,providerName:'agnes',createdAt:Date.now(),status:'queued',refunded:false,result:null});
       return res.status(202).json({id:String(id),status:'queued',message:'Solicitud enviada a Agnes AI.'});
     }
