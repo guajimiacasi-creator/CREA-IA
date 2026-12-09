@@ -24,7 +24,7 @@ jobs:
           const fs = require('fs');
           const path = require('path');
           const dir = 'biblia/data';
-          const files = fs.readdirSync(dir).filter(x => /^\\d{2}\\.content\\.json$/.test(x)).sort();
+          const files = fs.readdirSync(dir).filter(x => /^\d{2}\\.content\\.json$/.test(x)).sort();
           if (files.length !== 66) throw new Error('Expected 66 books, found ' + files.length);
           let total = 0;
           for (let i = 1; i <= 66; i++) {
@@ -33,7 +33,7 @@ jobs:
             const rows = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
             if (!Array.isArray(rows) || rows.length === 0) throw new Error('Invalid book ' + name);
             for (const row of rows) {
-              if (!row.title || !/\\s\\d+:\\d+$/.test(row.title) || !row.content) throw new Error('Invalid verse in ' + name);
+              if (!row.title || !/\s\d+:\d+$/.test(row.title) || !row.content) throw new Error('Invalid verse in ' + name);
             }
             total += rows.length;
           }
