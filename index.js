@@ -64,11 +64,11 @@ app.post('/api/images', async (req,res) => {
   try {
     let imageUrl, width=null, height=null;
     if (AGNES_API_KEY) {
-      const sizes = {'9:16':'768x1365','16:9':'1365x768','1:1':'1024x1024'};
+      
       const upstream = await fetch('https://apihub.agnes-ai.com/v1/images/generations',{
         method:'POST',
         headers:{'Authorization':`Bearer ${AGNES_API_KEY}`,'Content-Type':'application/json'},
-        body:JSON.stringify({model:AGNES_IMAGE_MODEL,prompt:prompt.trim(),size:sizes[aspectRatio],n:1}),
+        body:JSON.stringify({model:AGNES_IMAGE_MODEL,prompt:prompt.trim(),size:'1K',ratio:aspectRatio,extra_body:{response_format:'url'}}),
         signal:AbortSignal.timeout(120_000)
       });
       const data = await upstream.json().catch(()=>({}));
@@ -117,7 +117,7 @@ app.post('/api/generations', async (req,res) => {
       const seconds = String(Math.max(4,Math.min(12,Number(duration))));
       const payload = {
         model: AGNES_VIDEO_MODEL,
-        prompt: `${prompt.trim()}\\nVisual style: ${style}.`,
+        prompt: `${prompt.trim()}\nVisual style: ${style}.`,
         mode: mode === 'image' ? 'img2video' : 'text',
         seconds,
         size: '720P',
