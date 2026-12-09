@@ -52,4 +52,5 @@ let timer;document.getElementById('search').addEventListener('input',e=>{if(acti
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');group=b.dataset.group;render()}));
 function toggleDark(){document.body.classList.toggle('dark');localStorage.setItem('miBibliaDark',document.body.classList.contains('dark')?'1':'0')}
 if(localStorage.getItem('miBibliaDark')==='1')document.body.classList.add('dark');render();
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))}
 </script></body></html>
