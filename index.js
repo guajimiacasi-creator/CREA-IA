@@ -102,8 +102,8 @@ app.post('/api/generations', async (req,res) => {
     const endpoint = `https://queue.fal.run/${model}`;
     const styledPrompt = `${prompt.trim()}\nVisual style: ${style}.`;
     const payload = mode === 'image'
-      ? { prompt: styledPrompt, start_image_url: imageDataUrl, duration: Number(duration) }
-      : { prompt: styledPrompt, duration: Number(duration), aspect_ratio: aspectRatio };
+      ? { prompt: styledPrompt, start_image_url: imageDataUrl, duration: Number(duration), resolution: '720p' }
+      : { prompt: styledPrompt, duration: Number(duration), aspect_ratio: aspectRatio, resolution: '720p' };
     const upstream = await fetch(endpoint, {
       method:'POST',
       headers:{'Authorization':`Key ${FAL_KEY}`,'Content-Type':'application/json'},
