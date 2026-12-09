@@ -6,6 +6,8 @@ on:
     paths:
       - "index.js"
       - "package.json"
+      - "index.html"
+      - "sw.js"
       - ".github/workflows/node-check.yml"
   pull_request:
     branches: [main]
@@ -24,5 +26,9 @@ jobs:
           node-version: "20"
       - name: Check server JavaScript syntax
         run: node --check index.js
+      - name: Check browser JavaScript syntax
+        run: |
+          node -e "const fs=require('fs');const html=fs.readFileSync('index.html','utf8');const scripts=[...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)];if(!scripts.length)throw new Error('No inline script found');fs.writeFileSync('/tmp/crea-inline.js',scripts.map(x=>x[1]).join('\\n'));"
+          node --check /tmp/crea-inline.js
       - name: Validate package metadata
         run: node -e "JSON.parse(require('fs').readFileSync('package.json', 'utf8'))"
