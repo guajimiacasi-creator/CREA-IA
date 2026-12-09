@@ -13,7 +13,7 @@ const DAILY_FREE_CREDITS = Math.max(0, Number(process.env.DAILY_FREE_CREDITS || 
 const CREDIT_COST = Math.max(1, Number(process.env.CREDIT_COST_PER_JOB || 1));
 const FAL_KEY = process.env.FAL_KEY || '';
 const AGNES_API_KEY = process.env.AGNES_API_KEY || '';
-const AGNES_VIDEO_MODEL = process.env.AGNES_VIDEO_MODEL || 'agnes-video-2.5-flash';
+const AGNES_VIDEO_MODEL = process.env.AGNES_VIDEO_MODEL || 'agnes-video-v2.0';
 
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.json({ limit: '12mb' }));
@@ -99,37 +99,53 @@ app.post('/api/generations', async (req,res) => {
 
   try {
     if (AGNES_API_KEY) {
-      const seconds = Math.min(12, Math.max(4, Number(duration)));
+      // Agnes Video V2.0 accepts public image URLs for image-to-video.
+      // CREA currently receives a private data URL from the browser, so reject
+      // that mode clearly until a secure image-hosting step is added.
+      if (mode === 'image') {
+        return res.status(501).json({
+          error:'La opción imagen a video todavía necesita una conexión segura para alojar la imagen. Por ahora usa texto a video.',
+          code:'IMAGE_HOSTING_NOT_CONFIGURED'
+        });
+      }
+      const seconds = Number(duration) <= 5 ? 5 : 10;
+      const frames = seconds * 24 + 1; // Agnes requires 8n + 1 frames.
+      const dimensions = aspectRatio === '9:16'
+        ? {width:768,height:1365}
+        : aspectRatio === '1:1'
+          ? {width:1024,height:1024}
+          : {width:1152,height:768};
       const payload = {
         model: AGNES_VIDEO_MODEL,
         prompt: `${prompt.trim()}\\nVisual style: ${style}.`,
-        mode: mode === 'image' ? 'img2video' : 'text',
-        seconds: String(seconds),
-        size: '720P',
-        aspect_ratio: aspectRatio,
-        n: 1
+        width: dimensions.width,
+        height: dimensions.height,
+        num_frames: frames,
+        frame_rate: 24
       };
-      if (mode === 'image') payload.first_frame = imageDataUrl;
       const upstream = await fetch('https://apihub.agnes-ai.com/v1/videos', {
         method:'POST',
         headers:{'Authorization':`Bearer ${AGNES_API_KEY}`,'Content-Type':'application/json'},
         body:JSON.stringify(payload),
-        signal:AbortSignal.timeout(45_000)
+        signal:AbortSignal.timeout(60_000)
       });
       const data = await upstream.json().catch(()=>({}));
       if (!upstream.ok) {
         const message = String(data?.error?.message || data?.message || '');
-        return res.status(502).json({error: message.includes('rate') || upstream.status === 429
-          ? 'El servicio gratuito está ocupado. Espera un minuto e inténtalo otra vez.'
-          : 'El proveedor gratuito no aceptó la solicitud. Revisa que la cuenta y el modelo estén habilitados.', providerStatus:upstream.status});
+        return res.status(502).json({error: upstream.status === 429
+          ? 'Agnes está ocupado o alcanzó el límite gratuito. Espera un minuto e inténtalo otra vez.'
+          : upstream.status === 401
+            ? 'Agnes no aceptó la clave configurada. Revisa la conexión de la cuenta.'
+            : 'Agnes no aceptó la solicitud. Comprueba el acceso de la cuenta y vuelve a intentarlo.',
+          providerStatus:upstream.status});
       }
-      const id = data.video_id || data.id || data.task_id;
-      if (!id) return res.status(502).json({error:'El proveedor respondió sin un identificador de video. No se descontaron créditos.'});
+      const id = data.video_id || data.id;
+      if (!id) return res.status(502).json({error:'Agnes respondió sin un identificador de video. No se descontaron créditos.'});
       const current = users.get(u.id);
       current.credits -= CREDIT_COST;
       saveUser(u.id,current);
       jobs.set(String(id),{userId:u.id,provider:{video_id:String(id)},model:AGNES_VIDEO_MODEL,providerName:'agnes',createdAt:Date.now(),status:'queued',refunded:false,result:null});
-      return res.status(202).json({id:String(id),status:'queued',message:'Solicitud enviada al motor gratuito.'});
+      return res.status(202).json({id:String(id),status:'queued',message:'Solicitud enviada a Agnes AI.'});
     }
 
     const model = mode === 'image'
@@ -175,12 +191,12 @@ app.get('/api/generations/:id', async (req,res) => {
       pollUrl.searchParams.set('model_name', job.model);
       const r = await fetch(pollUrl, {headers:{'Authorization':`Bearer ${AGNES_API_KEY}`},signal:AbortSignal.timeout(25_000)});
       const data = await r.json().catch(()=>({}));
-      if (!r.ok) return res.status(502).json({error:'No se pudo consultar el estado del video.'});
+      if (!r.ok) return res.status(502).json({error:'No se pudo consultar el estado del video en Agnes.'});
       const state = String(data.status || '').toLowerCase();
       if (['completed','succeeded','success','done'].includes(state)) {
-        const videoUrl = data.url || data.video_url || data.video?.url || data.output?.url;
+        const videoUrl = data.url || data.video_url || data.video?.url || data.output?.url || data.data?.url;
         try { const mediaUrl = new URL(videoUrl); if(mediaUrl.protocol !== 'https:') throw new Error('invalid'); }
-        catch { return res.status(502).json({error:'El proveedor terminó el trabajo pero no devolvió un enlace de video válido.'}); }
+        catch { return res.status(502).json({error:'Agnes terminó el trabajo pero no devolvió un enlace de video válido.'}); }
         job.status = 'completed';
         job.result = {video:{url:videoUrl}};
         return res.json({status:'completed',videoUrl,result:job.result});
@@ -192,9 +208,9 @@ app.get('/api/generations/:id', async (req,res) => {
           if (account && account.day === todayUTC()) account.credits = Math.min(DAILY_FREE_CREDITS, account.credits + CREDIT_COST);
           job.refunded = true;
         }
-        return res.json({status:'failed',error:'El proveedor no pudo completar el video. El crédito de prueba fue devuelto.'});
+        return res.json({status:'failed',error:'Agnes no pudo completar el video. El crédito de prueba fue devuelto.'});
       }
-      return res.json({status:state.includes('progress') || state === 'running' ? 'processing' : 'queued'});
+      return res.json({status:state === 'in_progress' || state === 'processing' || state === 'running' ? 'processing' : 'queued'});
     }
 
     const statusUrl = job.provider.status_url;
