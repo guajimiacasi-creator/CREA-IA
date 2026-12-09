@@ -141,6 +141,15 @@ app.get('/api/generations/:id', async (req,res) => {
     const data = await r.json().catch(()=>({}));
     if (!r.ok) return res.status(502).json({error:'No se pudo consultar el estado del proveedor.'});
     const state = String(data.status || 'IN_QUEUE').toUpperCase();
+    if (state === 'COMPLETED' && (data.error || data.error_type)) {
+      job.status = 'failed';
+      if (!job.refunded) {
+        const account = users.get(job.userId);
+        if (account && account.day === todayUTC()) account.credits = Math.min(DAILY_FREE_CREDITS, account.credits + CREDIT_COST);
+        job.refunded = true;
+      }
+      return res.json({status:'failed',error:'El proveedor no pudo completar el video. El crédito fue devuelto.'});
+    }
     if (state === 'COMPLETED') {
       const rr = await fetch(responseUrl,{headers:{'Authorization':`Key ${FAL_KEY}`},signal:AbortSignal.timeout(20_000)});
       const result = await rr.json().catch(()=>({}));
